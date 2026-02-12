@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>CO₂ Calc</title>
+
+<!-- PWA Meta -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0e17">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- iOS Specific -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CO₂ Calc">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+
+<!-- Splash screens for iOS -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #060a12;
+    --surface: #0c1221;
+    --card: #111b2e;
+    --card-hover: #152036;
+    --border: #1a2744;
+    --border-subtle: #131f38;
+    --accent: #00e68a;
+    --accent-dim: #00c278;
+    --accent-glow: rgba(0, 230, 138, 0.12);
+    --accent-micro: rgba(0, 230, 138, 0.06);
+    --blue: #3b82f6;
+    --blue-soft: rgba(59, 130, 246, 0.12);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.12);
+    --rose: #f43f5e;
+    --rose-soft: rgba(244, 63, 94, 0.12);
+    --text: #e8edf5;
+    --text-secondary: #8896b0;
+    --text-dim: #4a5a78;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html { height: -webkit-fill-available; }
+
+  body {
+    font-family: 'Outfit', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* ── Ambient background ── */
+  .ambient {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .ambient .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    animation: drift 20s ease-in-out infinite alternate;
+  }
+  .ambient .orb:nth-child(1) {
+    width: 400px; height: 400px;
+    background: rgba(0, 230, 138, 0.04);
+    top: -100px; left: -100px;
+  }
+  .ambient .orb:nth-child(2) {
+    width: 300px; height: 300px;
+    background: rgba(59, 130, 246, 0.03);
+    bottom: -50px; right: -80px;
+    animation-delay: -7s;
+  }
+  .ambient .orb:nth-child(3) {
+    width: 250px; height: 250px;
+    background: rgba(245, 158, 11, 0.025);
+    top: 40%; right: 10%;
+    animation-delay: -13s;
+  }
+  @keyframes drift {
+    0% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(30px, -20px) scale(1.05); }
+    66% { transform: translate(-20px, 30px) scale(0.95); }
+    100% { transform: translate(10px, 10px) scale(1.02); }
+  }
+
+  /* ── Dot grid ── */
+  .ambient::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* ── Main layout ── */
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: calc(var(--safe-top) + 24px) 20px calc(var(--safe-bottom) + 32px);
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+  }
+
+  /* ── Header ── */
+  .hero {
+    text-align: center;
+    padding: 16px 0 32px;
+    animation: fadeUp 0.7s ease-out;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero-icon {
+    width: 64px; height: 64px;
+    border-radius: 20px;
+    background: linear-gradient(145deg, var(--accent), var(--accent-dim));
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 18px;
+    font-size: 30px;
+    box-shadow:
+      0 0 40px var(--accent-glow),
+      0 8px 24px rgba(0,0,0,0.4),
+      inset 0 1px 0 rgba(255,255,255,0.15);
+    position: relative;
+  }
+  .hero-icon::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 24px;
+    border: 1.5px solid rgba(0, 230, 138, 0.15);
+    animation: pulse-ring 3s ease-in-out infinite;
+  }
+  @keyframes pulse-ring {
+    0%, 100% { opacity: 0.4; transform: scale(1); }
+    50% { opacity: 0; transform: scale(1.15); }
+  }
+
+  .hero h1 {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p {
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 300;
+    margin-top: 4px;
+    letter-spacing: 0.2px;
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 28px 24px;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.35);
+    animation: fadeUp 0.7s ease-out 0.1s both;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+  }
+
+  /* ── Input fields ── */
+  .field {
+    margin-bottom: 18px;
+    animation: fadeUp 0.5s ease-out both;
+  }
+  .field:nth-child(1) { animation-delay: 0.15s; }
+  .field:nth-child(2) { animation-delay: 0.2s; }
+  .field:nth-child(3) { animation-delay: 0.25s; }
+
+  .field-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .field-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .field-dot::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    opacity: 0.3;
+  }
+  .field.elec .field-dot { background: var(--blue); box-shadow: 0 0 10px var(--blue-soft); }
+  .field.elec .field-dot::after { border: 1.5px solid var(--blue); }
+  .field.gas .field-dot { background: var(--amber); box-shadow: 0 0 10px var(--amber-soft); }
+  .field.gas .field-dot::after { border: 1.5px solid var(--amber); }
+  .field.oil .field-dot { background: var(--rose); box-shadow: 0 0 10px var(--rose-soft); }
+  .field.oil .field-dot::after { border: 1.5px solid var(--rose); }
+
+  .field-name {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .field-unit {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .field-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    padding: 0 2px;
+  }
+
+  .field-hint {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 15px 18px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s, background 0.3s;
+    -webkit-appearance: none;
+  }
+  .field input::placeholder { color: #1e2d4a; }
+  .field input:focus { background: #0a1222; }
+
+  .field.elec input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--blue-soft), 0 4px 16px rgba(59,130,246,0.08);
+  }
+  .field.gas input:focus {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px var(--amber-soft), 0 4px 16px rgba(245,158,11,0.08);
+  }
+  .field.oil input:focus {
+    border-color: var(--rose);
+    box-shadow: 0 0 0 3px var(--rose-soft), 0 4px 16px rgba(244,63,94,0.08);
+  }
+
+  /* ── Formula chip ── */
+  .formula-chip {
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 12px 16px;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 22px;
+    letter-spacing: 0.3px;
+    animation: fadeUp 0.5s ease-out 0.3s both;
+  }
+  .formula-chip em { color: var(--accent); font-style: normal; font-weight: 600; }
+
+  /* ── Calculate button ── */
+  .calc-btn {
+    width: 100%;
+    padding: 17px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent-dim), var(--accent));
+    color: #060a12;
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.3s;
+    box-shadow: 0 4px 24px var(--accent-glow);
+    animation: fadeUp 0.5s ease-out 0.35s both;
+    position: relative;
+    overflow: hidden;
+  }
+  .calc-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(255,255,255,0.12), transparent);
+    border-radius: 16px;
+    pointer-events: none;
+  }
+  .calc-btn:active {
+    transform: scale(0.97);
+    box-shadow: 0 2px 12px var(--accent-glow);
+  }
+  @media(hover: hover) {
+    .calc-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 36px rgba(0, 230, 138, 0.2);
+    }
+  }
+
+  /* ── Results panel ── */
+  .results {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: max-height 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.4s ease,
+                margin 0.4s ease;
+    margin-top: 0;
+  }
+  .results.visible {
+    max-height: 500px;
+    opacity: 1;
+    margin-top: 24px;
+  }
+
+  .results-inner {
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 20px;
+    padding: 28px 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .results-inner::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,230,138,0.15), transparent);
+  }
+
+  .result-eyebrow {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .result-number {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 42px;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1.15;
+    text-shadow: 0 0 40px var(--accent-glow);
+  }
+
+  .result-suffix {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    font-weight: 300;
+  }
+
+  /* ── Rating bar ── */
+  .rating-section { margin-top: 20px; }
+
+  .rating-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .rating-fill {
+    height: 100%;
+    border-radius: 3px;
+    width: 0%;
+    transition: width 1s cubic-bezier(0.22, 1, 0.36, 1), background 0.5s;
+  }
+
+  .rating-scale {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .rating-verdict {
+    margin-top: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: color 0.4s;
+    letter-spacing: 0.2px;
+  }
+
+  /* ── Breakdown pills ── */
+  .breakdown {
+    display: flex;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .pill {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 8px;
+    text-align: center;
+    transition: border-color 0.3s;
+  }
+  .pill-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .pill-label {
+    font-size: 9px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-top: 4px;
+    font-weight: 500;
+  }
+  .pill.elec .pill-value { color: var(--blue); }
+  .pill.gas  .pill-value { color: var(--amber); }
+  .pill.oil  .pill-value { color: var(--rose); }
+  .pill.elec { border-color: rgba(59,130,246,0.15); }
+  .pill.gas  { border-color: rgba(245,158,11,0.15); }
+  .pill.oil  { border-color: rgba(244,63,94,0.15); }
+
+  /* ── Reset ── */
+  .reset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 18px;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 22px;
+    color: var(--text-secondary);
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .reset-btn:active { transform: scale(0.95); }
+  @media(hover:hover) {
+    .reset-btn:hover {
+      border-color: var(--text-dim);
+      color: var(--text);
+    }
+  }
+
+  /* ── iOS PWA install banner ── */
+  .install-hint {
+    position: fixed;
+    bottom: calc(var(--safe-bottom) + 16px);
+    left: 16px; right: 16px;
+    max-width: 440px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px 20px;
+    display: none;
+    align-items: center;
+    gap: 14px;
+    z-index: 100;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+    animation: slideUp 0.5s ease-out;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .install-hint.show { display: flex; }
+  .install-hint-icon {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .install-hint-text { flex: 1; }
+  .install-hint-text strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .install-hint-text span {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+  .install-hint-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px;
+    flex-shrink: 0;
+  }
+
+  /* ── Splash screen ── */
+  .splash {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    transition: opacity 0.4s ease, visibility 0.4s;
+  }
+  .splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .splash-icon {
+    width: 80px; height: 80px;
+    border-radius: 24px;
+    background: linear-gradient(145deg, var(--accent), var(--accent-dim));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 38px;
+    box-shadow: 0 0 60px var(--accent-glow);
+    animation: splashPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    margin-bottom: 18px;
+  }
+  @keyframes splashPop {
+    from { transform: scale(0.5); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .splash-text {
+    font-size: 22px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #fff, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: fadeUp 0.5s ease-out 0.2s both;
+  }
+  .splash-bar {
+    width: 48px; height: 3px;
+    border-radius: 2px;
+    background: var(--border);
+    margin-top: 20px;
+    overflow: hidden;
+  }
+  .splash-bar-fill {
+    width: 0%;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    animation: loadBar 0.8s ease-out 0.3s forwards;
+  }
+  @keyframes loadBar {
+    to { width: 100%; }
+  }
+
+  /* ── Tips Section ── */
+  .tips-section {
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: max-height 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.4s ease,
+                margin 0.4s ease;
+    margin-top: 0;
+  }
+  .tips-section.visible {
+    max-height: 600px;
+    opacity: 1;
+    margin-top: 20px;
+  }
+  .tips-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 6px;
+    padding: 0 4px;
+  }
+  .tips-icon {
+    font-size: 18px;
+  }
+  .tips-subtext {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    padding: 0 4px;
+  }
+  .tip-card {
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .tip-card:hover {
+    background: var(--card);
+    border-color: var(--border);
+  }
+  .tip-card.completed {
+    opacity: 0.5;
+    background: var(--surface);
+    border-color: var(--accent);
+  }
+  .tip-card.completed .tip-checkbox {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .tip-card.completed .tip-checkbox::after {
+    content: '✓';
+    color: var(--bg);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .tip-checkbox {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+  }
+  .tip-content {
+    flex: 1;
+  }
+  .tip-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .tip-detail {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .tip-save {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-glow);
+    padding: 4px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .tips-progress {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 12px 0;
+  }
+  .tips-footer {
+    text-align: center;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent-glow), transparent);
+    border-radius: 14px;
+    border: 1px solid rgba(0, 230, 138, 0.15);
+  }
+  .tips-footer strong {
+    color: var(--accent);
+    font-size: 14px;
+  }
+  .tips-footer span {
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+  .all-done {
+    text-align: center;
+    padding: 20px;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<!-- Splash screen (shows on launch) -->
+<div class="splash" id="splash">
+  <div class="splash-icon">🍃</div>
+  <div class="splash-text">CO₂ Calc</div>
+  <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+</div>
+
+<!-- Ambient background -->
+<div class="ambient">
+  <div class="orb"></div>
+  <div class="orb"></div>
+  <div class="orb"></div>
+</div>
+
+<!-- App -->
+<div class="app">
+  <div class="hero">
+    <div class="hero-icon">🍃</div>
+    <h1>Carbon Footprint</h1>
+    <p>Household CO₂ emissions calculator</p>
+  </div>
+
+  <div class="card">
+    <div class="field elec">
+      <div class="field-header">
+        <span class="field-dot"></span>
+        <span class="field-name">⚡ Electricity</span>
+        <span class="field-unit">kWh per year</span>
+      </div>
+      <div class="field-desc">Lights, TV, fridge, charging — anything you plug in!</div>
+      <div class="field-hint">📄 Find it on your electricity bill — look for "kWh used"</div>
+      <input type="number" id="elec" placeholder="0" min="0" step="any" inputmode="decimal">
+    </div>
+
+    <div class="field gas">
+      <div class="field-header">
+        <span class="field-dot"></span>
+        <span class="field-name">🔥 Gas for Heating</span>
+        <span class="field-unit">therms per year</span>
+      </div>
+      <div class="field-desc">The fire that keeps your home warm & heats your water</div>
+      <div class="field-hint">📄 Find it on your gas bill — look for "therms" or "CCF"</div>
+      <input type="number" id="gas" placeholder="0" min="0" step="any" inputmode="decimal">
+    </div>
+
+    <div class="field oil">
+      <div class="field-header">
+        <span class="field-dot"></span>
+        <span class="field-name">🛢️ Oil for Heating</span>
+        <span class="field-unit">gallons per year</span>
+      </div>
+      <div class="field-desc">Some homes use oil instead of gas to stay warm</div>
+      <div class="field-hint">📄 Check your oil delivery receipts for gallons delivered</div>
+      <input type="number" id="oil" placeholder="0" min="0" step="any" inputmode="decimal">
+    </div>
+
+    <div class="formula-chip">
+      CO₂ = (<em>E × 0.42</em>) + (<em>NG × 5.3</em>) + (<em>HO × 10.16</em>)
+    </div>
+
+    <button class="calc-btn" id="calcBtn">Calculate Footprint</button>
+
+    <div class="results" id="results">
+      <div class="results-inner">
+        <div class="result-eyebrow">Your Carbon Footprint</div>
+        <div class="result-number" id="resultNum">0</div>
+        <div class="result-suffix">kg CO₂ / year</div>
+
+        <div class="rating-section">
+          <div class="rating-track">
+            <div class="rating-fill" id="ratingFill"></div>
+          </div>
+          <div class="rating-scale">
+            <span>Low</span>
+            <span>Average</span>
+            <span>High</span>
+          </div>
+          <div class="rating-verdict" id="ratingVerdict"></div>
+        </div>
+
+        <div class="breakdown">
+          <div class="pill elec">
+            <div class="pill-value" id="bElec">0</div>
+            <div class="pill-label">Electricity</div>
+          </div>
+          <div class="pill gas">
+            <div class="pill-value" id="bGas">0</div>
+            <div class="pill-label">Gas</div>
+          </div>
+          <div class="pill oil">
+            <div class="pill-value" id="bOil">0</div>
+            <div class="pill-label">Oil</div>
+          </div>
+        </div>
+
+        <button class="reset-btn" id="resetBtn">↺ Reset</button>
+      </div>
+    </div>
+
+    <!-- Tips Section (shows when footprint is high) -->
+    <div class="tips-section" id="tipsSection">
+      <div class="tips-header">
+        <span class="tips-icon">💡</span>
+        <span>Ways to Reduce Your Footprint</span>
+      </div>
+      
+      <div class="tips-subtext">Tap if you already do this ✓</div>
+      
+      <div id="tipsContainer"></div>
+      
+      <div class="tips-progress" id="tipsProgress">
+        <span id="completedCount">0</span> of <span id="totalCount">0</span> completed
+      </div>
+      
+      <div class="tips-footer" id="tipsFooter">
+        <strong>Potential Savings: <span id="savingsAmount">₹0</span>/year</strong><br>
+        <span>Keep going! Every action helps 🌱</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- iOS install hint -->
+<div class="install-hint" id="installHint">
+  <div class="install-hint-icon">🍃</div>
+  <div class="install-hint-text">
+    <strong>Install this app</strong>
+    <span>Tap <b>Share</b> → <b>Add to Home Screen</b> for the full app experience</span>
+  </div>
+  <button class="install-hint-close" id="dismissHint">✕</button>
+</div>
+
+<script>
+  // ══════════════════════════════════
+  //  SPLASH SCREEN
+  // ══════════════════════════════════
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      document.getElementById('splash').classList.add('hidden');
+    }, 1100);
+  });
+
+  // ══════════════════════════════════
+  //  SERVICE WORKER
+  // ══════════════════════════════════
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  // ══════════════════════════════════
+  //  iOS INSTALL PROMPT
+  // ══════════════════════════════════
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true;
+  if (isIOS && !isStandalone && !localStorage.getItem('hint-dismissed')) {
+    setTimeout(() => {
+      document.getElementById('installHint').classList.add('show');
+    }, 3000);
+  }
+  document.getElementById('dismissHint').addEventListener('click', () => {
+    document.getElementById('installHint').classList.remove('show');
+    localStorage.setItem('hint-dismissed', '1');
+  });
+
+  // ══════════════════════════════════
+  //  CARBON CALCULATION
+  // ══════════════════════════════════
+  const ELEC_FACTOR = 0.42;
+  const NG_FACTOR = 5.3;
+  const OIL_FACTOR = 10.16;
+
+  function calculate() {
+    const e  = parseFloat(document.getElementById('elec').value) || 0;
+    const ng = parseFloat(document.getElementById('gas').value)  || 0;
+    const ho = parseFloat(document.getElementById('oil').value)  || 0;
+
+    const elecCO2 = e * ELEC_FACTOR;
+    const gasCO2  = ng * NG_FACTOR;
+    const oilCO2  = ho * OIL_FACTOR;
+    const total   = elecCO2 + gasCO2 + oilCO2;
+
+    // Animate result number
+    animateNum('resultNum', total);
+
+    // Breakdown
+    document.getElementById('bElec').textContent = elecCO2.toFixed(1);
+    document.getElementById('bGas').textContent  = gasCO2.toFixed(1);
+    document.getElementById('bOil').textContent  = oilCO2.toFixed(1);
+
+    // Rating
+    const fill = document.getElementById('ratingFill');
+    const verdict = document.getElementById('ratingVerdict');
+    let pct, color, label;
+
+    if (total < 2000) {
+      pct = Math.max(5, (total / 2000) * 25);
+      color = '#00e68a'; label = 'Excellent — Well below average';
+    } else if (total < 5000) {
+      pct = 25 + ((total - 2000) / 3000) * 25;
+      color = '#a3e635'; label = 'Good — Below average';
+    } else if (total < 8000) {
+      pct = 50 + ((total - 5000) / 3000) * 20;
+      color = '#fbbf24'; label = 'Average — Room for improvement';
+    } else if (total < 12000) {
+      pct = 70 + ((total - 8000) / 4000) * 15;
+      color = '#f97316'; label = 'High — Consider reducing usage';
+    } else {
+      pct = Math.min(100, 85 + ((total - 12000) / 8000) * 15);
+      color = '#ef4444'; label = 'Very High — Reduce urgently';
+    }
+
+    fill.style.width = pct + '%';
+    fill.style.background = `linear-gradient(90deg, ${color}, ${color}cc)`;
+    verdict.textContent = label;
+    verdict.style.color = color;
+
+    // Show results
+    document.getElementById('results').classList.add('visible');
+
+    // Show tips if footprint is high (above 5000 kg)
+    const tipsSection = document.getElementById('tipsSection');
+    if (total >= 5000) {
+      showTips();
+    } else {
+      tipsSection.classList.remove('visible');
+    }
+
+    // Blur inputs (close keyboard on mobile)
+    document.activeElement?.blur();
+  }
+
+  function animateNum(id, target) {
+    const el = document.getElementById(id);
+    const duration = 700;
+    const start = performance.now();
+    function tick(now) {
+      const t = Math.min((now - start) / duration, 1);
+      const ease = 1 - Math.pow(1 - t, 3);
+      el.textContent = (target * ease).toFixed(1);
+      if (t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function resetAll() {
+    document.getElementById('elec').value = '';
+    document.getElementById('gas').value = '';
+    document.getElementById('oil').value = '';
+    document.getElementById('results').classList.remove('visible');
+    document.getElementById('tipsSection').classList.remove('visible');
+  }
+
+  // Event listeners
+  document.getElementById('calcBtn').addEventListener('click', calculate);
+  document.getElementById('resetBtn').addEventListener('click', resetAll);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') calculate();
+  });
+
+  // Allow inputs to be selectable
+  document.querySelectorAll('input').forEach(inp => {
+    inp.style.webkitUserSelect = 'text';
+    inp.style.userSelect = 'text';
+  });
+
+  // ══════════════════════════════════
+  //  INTERACTIVE TIPS SYSTEM
+  // ══════════════════════════════════
+  const allTips = [
+    { id: 1, icon: '🔆', title: 'Switch to LED Lighting', cost: '₹1,680–4,200', save: 6300 },
+    { id: 2, icon: '🌡️', title: 'Install Smart Thermostat', cost: '₹8,400–16,800', save: 15120 },
+    { id: 3, icon: '🏠', title: 'Upgrade Insulation', cost: '₹16,800–25,200', save: 12600 },
+    { id: 4, icon: '⭐', title: 'ENERGY STAR Appliances', cost: '₹42,000–84,000', save: 21000 },
+    { id: 5, icon: '🚿', title: 'Low-Flow Fixtures', cost: '₹4,200–8,400', save: 16800 },
+    { id: 6, icon: '🚗', title: 'Carpool Regularly', cost: 'Free', save: 21000 },
+    { id: 7, icon: '⚡', title: 'Switch to Electric Vehicle', cost: '₹8,00,000+', save: 42000 },
+    { id: 8, icon: '🔌', title: 'Unplug Devices When Not in Use', cost: 'Free', save: 4200 },
+    { id: 9, icon: '🌞', title: 'Use Natural Light More', cost: 'Free', save: 3000 },
+    { id: 10, icon: '🧊', title: 'Set AC to 24°C or Higher', cost: 'Free', save: 8400 },
+    { id: 11, icon: '♻️', title: 'Recycle & Compost', cost: '₹500–2,000', save: 4200 },
+    { id: 12, icon: '🚿', title: 'Take Shorter Showers', cost: 'Free', save: 5000 },
+    { id: 13, icon: '👕', title: 'Wash Clothes in Cold Water', cost: 'Free', save: 3500 },
+    { id: 14, icon: '🌳', title: 'Plant Trees / Garden', cost: '₹500–5,000', save: 2000 },
+    { id: 15, icon: '🚶', title: 'Walk or Bike for Short Trips', cost: 'Free', save: 8000 }
+  ];
+
+  let completedTips = JSON.parse(localStorage.getItem('completedTips') || '[]');
+
+  function getUncompletedTips() {
+    return allTips.filter(tip => !completedTips.includes(tip.id));
+  }
+
+  function renderTips() {
+    const container = document.getElementById('tipsContainer');
+    const uncompleted = getUncompletedTips();
+    const toShow = uncompleted.slice(0, 3);
+    
+    if (toShow.length === 0) {
+      container.innerHTML = '<div class="all-done">🎉 Amazing! You\'ve completed all tips!</div>';
+      document.getElementById('tipsProgress').style.display = 'none';
+      document.getElementById('tipsFooter').innerHTML = '<strong>You\'re a sustainability champion! 🏆</strong><br><span>Keep up the great work!</span>';
+      return;
+    }
+    
+    container.innerHTML = toShow.map(tip => `
+      <div class="tip-card" data-id="${tip.id}">
+        <div class="tip-checkbox"></div>
+        <div class="tip-content">
+          <div class="tip-title">${tip.icon} ${tip.title}</div>
+          <div class="tip-detail">${tip.cost}</div>
+        </div>
+        <div class="tip-save">₹${tip.save.toLocaleString()}/yr</div>
+      </div>
+    `).join('');
+    
+    // Add click handlers
+    container.querySelectorAll('.tip-card').forEach(card => {
+      card.addEventListener('click', () => markTipComplete(parseInt(card.dataset.id)));
+    });
+    
+    updateProgress();
+  }
+
+  function markTipComplete(tipId) {
+    if (!completedTips.includes(tipId)) {
+      completedTips.push(tipId);
+      localStorage.setItem('completedTips', JSON.stringify(completedTips));
+      
+      // Animate the card
+      const card = document.querySelector(`.tip-card[data-id="${tipId}"]`);
+      card.classList.add('completed');
+      
+      setTimeout(() => {
+        renderTips();
+      }, 400);
+    }
+  }
+
+  function updateProgress() {
+    const completed = completedTips.length;
+    const total = allTips.length;
+    document.getElementById('completedCount').textContent = completed;
+    document.getElementById('totalCount').textContent = total;
+    
+    // Calculate potential savings from uncompleted tips
+    const uncompleted = getUncompletedTips();
+    const potentialSavings = uncompleted.reduce((sum, tip) => sum + tip.save, 0);
+    document.getElementById('savingsAmount').textContent = '₹' + potentialSavings.toLocaleString();
+  }
+
+  function showTips() {
+    renderTips();
+    setTimeout(() => {
+      document.getElementById('tipsSection').classList.add('visible');
+    }, 500);
+  }
+</script>
+</body>
+</html>
